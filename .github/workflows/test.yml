@@ -47,9 +47,9 @@ jobs:
       - run: gulp jshint
       - run: gulp minify
       - run: gulp test
-      - run: gulp zip
         env:
           OPENSSL_CONF: /dev/null
+      - run: gulp zip
       - name: Upload built-dist
         uses: actions/upload-artifact@v4
         with:

@@ -1869,7 +1869,7 @@ new function() { // Injection scope for event handling on the browser
              * @private
              */
             _resetState: function() {
-                dragging = mouseDown = touchDragging = touchDown = called = touchWasInView = wasInView = false;
+                dragging = mouseDown = touchDragging = touchStart = called = touchWasInView = wasInView = false;
                 prevFocus = tempFocus = touchOverView = overView = touchDownPoint = downPoint = touchLastPoint = lastPoint =
                     touchDownItem = downItem = overItem = touchOverItem = touchDragItem = dragItem = clickItem = clickTime =
                     dblClick = null;
