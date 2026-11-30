@@ -1532,7 +1532,7 @@ new function() { // Injection scope for event handling on the browser
         },
         touchmove: {
             touchdrag: 1,
-            touchmove: 1
+            touchmove: 1,
             touchenter: 1,
             touchleave: 1
         }

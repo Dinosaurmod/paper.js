@@ -65,7 +65,7 @@ var Gradient = Base.extend(/** @lends Gradient# */{
     _class: 'Gradient',
 
     // DOCS: Document #initialize()
-    initialize: function Gradient(stops, radial, repeating = null) {
+    initialize: function Gradient(stops, radial, repeating) {
         // Use UID here since Gradients are exported through dictionary.add().
         this._id = UID.get();
         if (stops && Base.isPlainObject(stops)) {
