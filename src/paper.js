@@ -99,6 +99,7 @@ var paper = function(self, undefined) {
 /*#*/ include('event/KeyEvent.js');
 /*#*/ include('event/Key.js');
 /*#*/ include('event/MouseEvent.js');
+/*#*/ include('event/TouchEvent.js');
 
 /*#*/ include('tool/ToolEvent.js');
 /*#*/ include('tool/Tool.js');

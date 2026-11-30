@@ -85,7 +85,9 @@ var Item = Base.extend(Emitter, /** @lends Item# */{
 },
 new function() { // Injection scope for various item event handlers
     var handlers = ['onMouseDown', 'onMouseUp', 'onMouseDrag', 'onClick',
-            'onDoubleClick', 'onMouseMove', 'onMouseEnter', 'onMouseLeave'];
+            'onDoubleClick', 'onMouseMove', 'onMouseEnter', 'onMouseLeave',
+            'onTouchStart', 'onTouchEnd', 'onTouchDrag', 'onTouchMove',
+            'onTouchEnter', 'onTouchLeave'];
     return Base.each(handlers,
         function(name) {
             this._events[name] = {

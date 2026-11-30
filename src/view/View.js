@@ -894,6 +894,88 @@ var View = Base.extend(Emitter, /** @lends View# */{
      * @see View#onMouseLeave
      */
 
+    /**
+     * The function to be called when the touch button is pushed down on the
+     * view. The function receives a {@link TouchEvent} object which contains
+     * information about the touch event.
+     * Note that such touch events bubble up the scene graph hierarchy, reaching
+     * the view at the end, unless they are stopped before with {@link
+     * Event#stopPropagation()} or by returning `false` from a handler.
+     *
+     * @name View#onTouchStart
+     * @property
+     * @type ?Function
+     * @see Item#onTouchStart
+     */
+
+    /**
+     * The function to be called when the touch position changes while the touch
+     * is being dragged over the view. The function receives a {@link
+     * TouchEvent} object which contains information about the touch event.
+     * Note that such touch events bubble up the scene graph hierarchy, reaching
+     * the view at the end, unless they are stopped before with {@link
+     * Event#stopPropagation()} or by returning `false` from a handler.
+     *
+     * @name View#onTouchDrag
+     * @property
+     * @type ?Function
+     * @see Item#onTouchDrag
+     */
+
+    /**
+     * The function to be called when the touch button is released over the item.
+     * The function receives a {@link TouchEvent} object which contains
+     * information about the touch event.
+     *
+     * @name View#onTouchEnd
+     * @property
+     * @type ?Function
+     * @see Item#onTouchEnd
+     */
+
+    /**
+     * The function to be called repeatedly while the touch moves over the
+     * view. The function receives a {@link TouchEvent} object which contains
+     * information about the touch event.
+     * Note that such touch events bubble up the scene graph hierarchy, reaching
+     * the view at the end, unless they are stopped before with {@link
+     * Event#stopPropagation()} or by returning `false` from a handler.
+     *
+     * @name View#onTouchMove
+     * @property
+     * @type ?Function
+     * @see Item#onTouchMove
+     */
+
+    /**
+     * The function to be called when the touch moves over the view. This
+     * function will only be called again, once the touch moved outside of the
+     * view first. The function receives a {@link TouchEvent} object which
+     * contains information about the touch event.
+     * Note that such touch events bubble up the scene graph hierarchy, reaching
+     * the view at the end, unless they are stopped before with {@link
+     * Event#stopPropagation()} or by returning `false` from a handler.
+     *
+     * @name View#onTouchEnter
+     * @property
+     * @type ?Function
+     * @see Item#onTouchEnter
+     */
+
+    /**
+     * The function to be called when the touch moves out of the view.
+     * The function receives a {@link TouchEvent} object which contains
+     * information about the touch event.
+     * Note that such touch events bubble up the scene graph hierarchy, reaching
+     * the view at the end, unless they are stopped before with {@link
+     * Event#stopPropagation()} or by returning `false` from a handler.
+     *
+     * @name View#onTouchLeave
+     * @property
+     * @type ?Function
+     * @see View#onTouchLeave
+     */
+
 
     /**
      * {@grouptitle Event Handling}
@@ -1040,7 +1122,9 @@ new function() { // Injection scope for event handling on the browser
     var prevFocus,
         tempFocus,
         dragging = false, // mousedown that started on a view.
-        mouseDown = false; // mouesdown anywhere.
+        mouseDown = false, // mouesdown anywhere.
+        touchDragging = false,
+        touchStart = false;
 
     function getView(event) {
         // Get the view from the current event target.
@@ -1067,26 +1151,31 @@ new function() { // Injection scope for event handling on the browser
         view._handleMouseEvent('mousemove', event, point);
     }
 
+    function handleTouchMove(view, event, point) {
+        view._handleTouchEvent('touchmove', event, point);
+    }
+
     // Touch handling inspired by Hammer.js
     var navigator = window.navigator,
-        mousedown, mousemove, mouseup;
+        mousedown, mousemove, mouseup,
+        touchstart, touchmove, touchend;
     if (navigator.pointerEnabled || navigator.msPointerEnabled) {
         // HTML5 / MS pointer events
         mousedown = 'pointerdown MSPointerDown';
         mousemove = 'pointermove MSPointerMove';
         mouseup = 'pointerup pointercancel MSPointerUp MSPointerCancel';
     } else {
-        mousedown = 'touchstart';
-        mousemove = 'touchmove';
-        mouseup = 'touchend touchcancel';
+        touchstart = 'touchstart';
+        touchmove = 'touchmove';
+        touchend = 'touchend touchcancel';
         // Do not add mouse events on mobile and tablet devices
         if (!('ontouchstart' in window && navigator.userAgent.match(
                 /mobile|tablet|ip(ad|hone|od)|android|silk/i))) {
             // For non pointer events browsers and mixed browsers, like chrome
             // on Windows8 touch laptop.
-            mousedown += ' mousedown';
-            mousemove += ' mousemove';
-            mouseup += ' mouseup';
+            mousedown = 'mousedown';
+            mousemove = 'mousemove';
+            mouseup = 'mouseup';
         }
     }
 
@@ -1176,6 +1265,62 @@ new function() { // Injection scope for event handling on the browser
         mouseDown = dragging = false;
     };
 
+    viewEvents[touchstart] = function(event) {
+        // Get the view from the event, and store a reference to the view that
+        // should receive keyboard input.
+        var view = View._focused = getView(event);
+        if (!touchDragging) {
+            touchDragging = true;
+            view._handleTouchEvent('touchstart', event);
+        }
+    };
+
+    docEvents[touchmove] = function(event) {
+        var view = View._focused;
+        if (!touchStart) {
+            // See if we can get the view from the current event target, and
+            // handle the touch move over it.
+            var target = getView(event);
+            if (target) {
+                if (view !== target) {
+                    // Temporarily focus this view without making it sticky, so
+                    // Key events are handled too during the mouse over.
+                    // As we switch view, fire one last mousemove in the old
+                    // view, to let items receive receive a mouseleave, etc.
+                    if (view)
+                        handleTouchMove(view, event);
+                    if (!prevFocus)
+                        prevFocus = view;
+                    view = View._focused = tempFocus = target;
+                }
+            } else if (tempFocus && tempFocus === view) {
+                // Clear temporary focus again and switch back to previous focus
+                // but only if it is still valid (still in the DOM).
+                if (prevFocus && !prevFocus.isInserted())
+                    prevFocus = null;
+                view = View._focused = prevFocus;
+                prevFocus = null;
+                updateFocus();
+            }
+        }
+        if (view)
+            handleTouchMove(view, event);
+    };
+
+    docEvents[touchstart] = function() {
+        // In order to not switch views during scroll dragging on touch devices,
+        // we need to know if the mouse was clicked anywhere on the document
+        // (see docEvents[touchstart]) The rest happens in viewEvents[touchstart].
+        touchStart = true;
+    };
+
+    docEvents[touchend] = function(event) {
+        var view = View._focused;
+        if (view && dragging)
+            view._handleTouchEvent('touchend', event);
+        mouseDown = dragging = false;
+    };
+
     DomEvent.add(document, docEvents);
 
     DomEvent.add(window, {
@@ -1195,7 +1340,8 @@ new function() { // Injection scope for event handling on the browser
         // to doubleclick, fall back to click:
         fallbacks = {
             doubleclick: 'click',
-            mousedrag: 'mousemove'
+            mousedrag: 'mousemove',
+            touchdrag: 'touchmove'
         },
         // Various variables required by #_handleMouseEvent()
         wasInView = false,
@@ -1204,6 +1350,13 @@ new function() { // Injection scope for event handling on the browser
         lastPoint,
         downItem,
         overItem,
+        touchOverItem,
+        touchOverView,
+        touchWasInView = false,
+        touchLastPoint,
+        touchDownPoint,
+        touchDownItem,
+        touchDragItem,
         dragItem,
         clickItem,
         clickTime,
@@ -1277,6 +1430,74 @@ new function() { // Injection scope for event handling on the browser
                     point, prevPoint));
     }
 
+    // Returns true if event was prevented, false otherwise.
+    function emitTouchEvent(obj, target, type, event, point, prevPoint,
+            stopItem) {
+        var stopped = false,
+            touchEvent;
+
+        // Returns true if the event was stopped, false otherwise.
+        function emit(obj, type) {
+            if (obj.responds(type)) {
+                // Only produce the event object if we really need it, and then
+                // reuse it if we're bubbling.
+                if (!touchEvent) {
+                    touchEvent = new TouchEvent(type, event, point,
+                            target || obj,
+                            // Calculate delta if prevPoint was passed
+                            prevPoint ? point.subtract(prevPoint) : null);
+                }
+                if (obj.emit(type, touchEvent)) {
+                    called = true;
+                    if (touchEvent.prevented)
+                        prevented = true;
+                    // Bail out if propagation is stopped
+                    if (touchEvent.stopped)
+                        return stopped = true;
+                }
+            } else {
+                var fallback = fallbacks[type];
+                if (fallback)
+                    return emit(obj, fallback);
+            }
+        }
+
+        // Bubble up the parents and emit this event until we're told to stop.
+        while (obj && obj !== stopItem) {
+            if (emit(obj, type))
+                break;
+            obj = obj._parent;
+        }
+        return stopped;
+    }
+
+    // Returns true if event was stopped, false otherwise.
+    function emitTouchEvents(view, hitItem, type, event, point, prevPoint) {
+        // Before handling events, process removeOn() calls for cleanup.
+        // NOTE: As soon as there is one event handler receiving mousedrag
+        // events, non of the removeOnMove() items will be removed while the
+        // user is dragging.
+        view._project.removeOn(type);
+        // Set called and prevented to false, so they will reflect if the
+        // following calls to emitTouchEvent() have called a handler, and if
+        // and of the handlers called event.preventDefault()
+        prevented = called = false;
+        // First handle the drag-item and its parents, through bubbling.
+        return (touchDragItem && emitTouchEvent(touchDragItem, null, type, event,
+                    point, prevPoint)
+            // Next handle the hit-item, if it's different from the drag-item
+            // and not a descendant of it (in which case it would already have
+            // received an event in the call above). Translate touchdrag to
+            // touchmove, since drag is handled above.
+            || hitItem && hitItem !== touchDragItem
+                && !hitItem.isDescendant(touchDragItem)
+                && emitTouchEvent(hitItem, null, type === 'touchdrag' ?
+                    'touchmove' : type, event, point, prevPoint, touchDragItem)
+            // Lastly handle the mouse events on the view, if we're still here.
+            || emitTouchEvent(view, touchDragItem || hitItem || view, type, event,
+                    point, prevPoint));
+    }
+
     /**
      * Lookup defining which native events are required by which item events.
      * Required by code that is counting the amount of required natives events.
@@ -1300,6 +1521,20 @@ new function() { // Injection scope for event handling on the browser
             mousemove: 1,
             mouseenter: 1,
             mouseleave: 1
+        },
+        touchstart: {
+            touchstart: 1,
+            touchdrag: 1
+        },
+        touchend: {
+            touchend: 1,
+            touchdrag: 1
+        },
+        touchmove: {
+            touchdrag: 1,
+            touchmove: 1
+            touchenter: 1,
+            touchleave: 1
         }
     };
 
@@ -1449,6 +1684,137 @@ new function() { // Injection scope for event handling on the browser
         },
 
         /**
+         * Private method to handle touch events, and delegate to items and
+         * tools.
+         */
+        _handleTouchEvent: function(type, event, point) {
+            var itemEvents = this._itemEvents,
+                // Look up hitItems, which tells us whether a given native touch
+                // event requires an item hit-test or not, before changing type
+                // to the virtual value (e.g. touchmove -> touchdrag):
+                hitItems = itemEvents.native[type],
+                nativeMove = type === 'touchmove',
+                tool = this._scope.tool,
+                view = this;
+
+            function responds(type) {
+                return itemEvents.virtual[type] || view.responds(type)
+                        || tool && tool.responds(type);
+            }
+
+            // If it's a native touchmove event but the touch is down, and at
+            // least one of the events responds to touchdrag, convert to it.
+            // NOTE: emitTouchEvent(), as well as Tool#_handleTouchEvent() fall
+            // back to touchmove if the objects don't respond to touchdrag.
+            if (nativeMove && touchDragging && responds('touchdrag'))
+                type = 'touchdrag';
+            if (!point)
+                point = this.getEventPoint(event);
+
+            // Run the hit-test on items first, but only if we're required to do
+            // so for this given touch event, see hitItems, #_countItemEvent():
+            var inView = this.getBounds().contains(point),
+                hit = hitItems && inView && view._project.hitTest(point, {
+                    tolerance: 0,
+                    fill: true,
+                    stroke: true
+                }),
+                hitItem = hit && hit.item || null,
+                // Keep track if view event should be handled, so we can use it
+                // to decide if tool._handleTouchEvent() shall be called after.
+                handle = false,
+                touch = {};
+            // Create a simple lookup object to quickly check for different
+            // touch event types.
+            touch[type.substr(5)] = true;
+
+            // Handle touchenter / leave between items and views first.
+            if (hitItems && hitItem !== touchOverItem) {
+                if (touchOverItem) {
+                    emitTouchEvent(touchOverItem, null, 'touchleave', event, point);
+                }
+                if (hitItem) {
+                    emitTouchEvent(hitItem, null, 'touchenter', event, point);
+                }
+                touchOverItem = hitItem;
+            }
+            // Handle touchenter / leave on the view.
+            if (touchWasInView ^ inView) {
+                emitTouchEvent(this, null, inView ? 'touchenter' : 'touchleave',
+                        event, point);
+                touchOverView = inView ? this : null;
+                handle = true; // To include the leaving move.
+            }
+            // Now handle the touchmove / touchdrag event.
+            // Always call the view's touch handlers first, as required by
+            // CanvasView, and then handle the active tool after, if any.
+            // touchdrag is allowed to leave the view and still triggers events,
+            // but do not trigger two subsequent even with the same location.
+            if ((inView || touch.drag) && (!touchLastPoint || !point.equals(touchLastPoint))) {
+                // Handle touchmove even if this is not actually a touchmove
+                // event but the touch has moved since the last event.
+                emitTouchEvents(this, hitItem, nativeMove ? type : 'touchmove',
+                        event, point, touchLastPoint);
+                handle = true;
+            }
+            touchWasInView = inView;
+            // Now handle mousedown / mouseup
+            // We emit mousedown only when in the view, and mouseup regardless,
+            // as long as the mousedown event was inside.
+            if (touch.start && inView || touch.end && touchDownPoint) {
+                emitTouchEvents(this, hitItem, type, event, point, touchDownPoint);
+                if (touch.start) {
+                    touchDownItem = hitItem;
+                    if (!prevented && hitItem) {
+                        var item = hitItem;
+                        while (item && !item.responds('touchdrag'))
+                            item = item._parent;
+                        if (item)
+                            touchDragItem = hitItem;
+                    }
+                    touchDownPoint = point;
+                } else if (touch.end) {
+                    if (touchOverItem) {
+                        emitTouchEvent(touchOverItem, null, 'touchleave', event, point);
+                        touchOverItem = null;
+                    }
+                    touchDownItem = touchDragItem = null;
+                    touchDownPoint = null;
+                }
+                // Clear wasInView so we're not accidentally handling touchdrag
+                // events that started outside the view as mousemove events on
+                // the view (needed to handle touch scrolling correctly).
+                touchWasInView = false;
+                handle = true;
+            }
+            touchLastPoint = point;
+            // Now finally call the tool events, but filter touch move events
+            // to only be fired if we're inside the view or if we just left it.
+            // Prevent default if at least one handler was called, and none of
+            // them enforces default, to prevent scrolling on touch devices.
+            if (handle && tool) {
+                called = tool._handleTouchEvent(type, event, point, touch)
+                    || called;
+            }
+
+            // Now call `preventDefault()`, if any of these conditions are met:
+            // - If any of the handlers were called, except for mousemove events
+            //   which can call `preventDefault()` explicitly or return `false`.
+            // - If this is a unhandled mousedown event, but the view or tools
+            //   respond to touchend.
+            //
+            // Some events are not cancelable anyway (like during a scroll
+            // inertia on mobile) so trying to prevent default in those case
+            // would result in no effect and an error.
+            if (
+                event.cancelable !== false
+                && (called && !touch.move || touch.start && responds('touchend'))
+            ) {
+                event.preventDefault();
+            }
+        },
+
+        /**
          * Private method to handle key events.
          */
         _handleKeyEvent: function(type, event, key, character) {
@@ -1503,9 +1869,9 @@ new function() { // Injection scope for event handling on the browser
              * @private
              */
             _resetState: function() {
-                dragging = mouseDown = called = wasInView = false;
-                prevFocus = tempFocus = overView = downPoint = lastPoint =
-                    downItem = overItem = dragItem = clickItem = clickTime =
+                dragging = mouseDown = touchDragging = touchDown = called = touchWasInView = wasInView = false;
+                prevFocus = tempFocus = touchOverView = overView = touchDownPoint = downPoint = touchLastPoint = lastPoint =
+                    touchDownItem = downItem = overItem = touchOverItem = touchDragItem = dragItem = clickItem = clickTime =
                     dblClick = null;
             }
         }

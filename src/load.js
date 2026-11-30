@@ -40,7 +40,8 @@ if (typeof window === 'object') {
         // classes. Store them to be able to use them later in tests.
         this.nativeClasses = {
             Event: window.Event,
-            MouseEvent: window.MouseEvent
+            MouseEvent: window.MouseEvent,
+            TouchEvent: window.TouchEvent
         };
         include('options.js');
         // Load constants.js, required by the on-the-fly preprocessing:
