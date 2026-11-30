@@ -65,13 +65,13 @@ var Gradient = Base.extend(/** @lends Gradient# */{
     _class: 'Gradient',
 
     // DOCS: Document #initialize()
-    initialize: function Gradient(stops, radial, repeating) {
+    initialize: function Gradient(stops, radial) {
         // Use UID here since Gradients are exported through dictionary.add().
         this._id = UID.get();
         if (stops && Base.isPlainObject(stops)) {
             this.set(stops);
             // Erase arguments since we used the passed object instead.
-            stops = radial = repeating = null;
+            stops = radial = null;
         }
         // As these values might already have been set in the _set() call above,
         // only initialize them if that hasn't happened yet.
@@ -83,16 +83,11 @@ var Gradient = Base.extend(/** @lends Gradient# */{
             this.setRadial(typeof radial === 'string' && radial === 'radial'
                     || radial || false);
         }
-        if (this._repeating == null) {
-            // Support old string type argument and new radial boolean.
-            this.setRepeating(typeof repeating === 'string' && repeating === 'repeating'
-                    || repeating || false);
-        }
     },
 
     _serialize: function(options, dictionary) {
         return dictionary.add(this, function() {
-            return Base.serialize([this._stops, this._radial, this._repeating],
+            return Base.serialize([this._stops, this._radial],
                     options, true, dictionary);
         });
     },
@@ -181,21 +176,6 @@ var Gradient = Base.extend(/** @lends Gradient# */{
 
     setRadial: function(radial) {
         this._radial = radial;
-        this._changed();
-    },
-
-    /**
-     * Specifies whether the gradient should have repeating stops. (THIS DOESN'T WORK YET.)
-     *
-     * @bean
-     * @type Boolean
-     */
-    getRepeating: function() {
-        return this._repeating;
-    },
-
-    setRepeating: function(repeating) {
-        this._repeating = repeating;
         this._changed();
     },
 
