@@ -9,7 +9,7 @@
  *
  * All rights reserved.
  *
- * Date: Thu Aug 28 14:55:10 2025 +0200
+ * Date: Mon Nov 30 19:08:37 2026 +0100
  *
  ***
  *
@@ -3082,6 +3082,8 @@ var Project = PaperScopeItem.extend({
 		if (sets) {
 			if (type === 'mouseup')
 				sets.mousedrag = null;
+			if (type === 'touchend')
+				sets.touchdrag = null;
 			var set = sets[type];
 			if (set) {
 				for (var id in set) {
@@ -3174,7 +3176,9 @@ var Item = Base.extend(Emitter, {
 },
 new function() {
 	var handlers = ['onMouseDown', 'onMouseUp', 'onMouseDrag', 'onClick',
-			'onDoubleClick', 'onMouseMove', 'onMouseEnter', 'onMouseLeave'];
+			'onDoubleClick', 'onMouseMove', 'onMouseEnter', 'onMouseLeave',
+			'onTouchStart', 'onTouchEnd', 'onTouchDrag', 'onTouchMove',
+			'onTouchEnter', 'onTouchLeave'];
 	return Base.each(handlers,
 		function(name) {
 			this._events[name] = {
@@ -13287,7 +13291,9 @@ new function() {
 	var prevFocus,
 		tempFocus,
 		dragging = false,
-		mouseDown = false;
+		mouseDown = false,
+		touchDragging = false,
+		touchStart = false;
 
 	function getView(event) {
 		var target = DomEvent.getTarget(event);
@@ -13311,21 +13317,26 @@ new function() {
 		view._handleMouseEvent('mousemove', event, point);
 	}
 
+	function handleTouchMove(view, event, point) {
+		view._handleTouchEvent('touchmove', event, point);
+	}
+
 	var navigator = window.navigator,
-		mousedown, mousemove, mouseup;
+		mousedown, mousemove, mouseup,
+		touchstart, touchmove, touchend;
 	if (navigator.pointerEnabled || navigator.msPointerEnabled) {
 		mousedown = 'pointerdown MSPointerDown';
 		mousemove = 'pointermove MSPointerMove';
 		mouseup = 'pointerup pointercancel MSPointerUp MSPointerCancel';
 	} else {
-		mousedown = 'touchstart';
-		mousemove = 'touchmove';
-		mouseup = 'touchend touchcancel';
+		touchstart = 'touchstart';
+		touchmove = 'touchmove';
+		touchend = 'touchend touchcancel';
 		if (!('ontouchstart' in window && navigator.userAgent.match(
 				/mobile|tablet|ip(ad|hone|od)|android|silk/i))) {
-			mousedown += ' mousedown';
-			mousemove += ' mousemove';
-			mouseup += ' mouseup';
+			mousedown = 'mousedown';
+			mousemove = 'mousemove';
+			mouseup = 'mouseup';
 		}
 	}
 
@@ -13392,6 +13403,49 @@ new function() {
 		mouseDown = dragging = false;
 	};
 
+	viewEvents[touchstart] = function(event) {
+		var view = View._focused = getView(event);
+		if (!touchDragging) {
+			touchDragging = true;
+			view._handleTouchEvent('touchstart', event);
+		}
+	};
+
+	docEvents[touchmove] = function(event) {
+		var view = View._focused;
+		if (!touchStart) {
+			var target = getView(event);
+			if (target) {
+				if (view !== target) {
+					if (view)
+						handleTouchMove(view, event);
+					if (!prevFocus)
+						prevFocus = view;
+					view = View._focused = tempFocus = target;
+				}
+			} else if (tempFocus && tempFocus === view) {
+				if (prevFocus && !prevFocus.isInserted())
+					prevFocus = null;
+				view = View._focused = prevFocus;
+				prevFocus = null;
+				updateFocus();
+			}
+		}
+		if (view)
+			handleTouchMove(view, event);
+	};
+
+	docEvents[touchstart] = function() {
+		touchStart = true;
+	};
+
+	docEvents[touchend] = function(event) {
+		var view = View._focused;
+		if (view && dragging)
+			view._handleTouchEvent('touchend', event);
+		mouseDown = dragging = false;
+	};
+
 	DomEvent.add(document, docEvents);
 
 	DomEvent.add(window, {
@@ -13402,7 +13456,8 @@ new function() {
 		prevented = false,
 		fallbacks = {
 			doubleclick: 'click',
-			mousedrag: 'mousemove'
+			mousedrag: 'mousemove',
+			touchdrag: 'touchmove'
 		},
 		wasInView = false,
 		overView,
@@ -13410,6 +13465,13 @@ new function() {
 		lastPoint,
 		downItem,
 		overItem,
+		touchOverItem,
+		touchOverView,
+		touchWasInView = false,
+		touchLastPoint,
+		touchDownPoint,
+		touchDownItem,
+		touchDragItem,
 		dragItem,
 		clickItem,
 		clickTime,
@@ -13462,6 +13524,53 @@ new function() {
 					point, prevPoint));
 	}
 
+	function emitTouchEvent(obj, target, type, event, point, prevPoint,
+			stopItem) {
+		var stopped = false,
+			touchEvent;
+
+		function emit(obj, type) {
+			if (obj.responds(type)) {
+				if (!touchEvent) {
+					touchEvent = new TouchEvent(type, event, point,
+							target || obj,
+							prevPoint ? point.subtract(prevPoint) : null);
+				}
+				if (obj.emit(type, touchEvent)) {
+					called = true;
+					if (touchEvent.prevented)
+						prevented = true;
+					if (touchEvent.stopped)
+						return stopped = true;
+				}
+			} else {
+				var fallback = fallbacks[type];
+				if (fallback)
+					return emit(obj, fallback);
+			}
+		}
+
+		while (obj && obj !== stopItem) {
+			if (emit(obj, type))
+				break;
+			obj = obj._parent;
+		}
+		return stopped;
+	}
+
+	function emitTouchEvents(view, hitItem, type, event, point, prevPoint) {
+		view._project.removeOn(type);
+		prevented = called = false;
+		return (touchDragItem && emitTouchEvent(touchDragItem, null, type, event,
+					point, prevPoint)
+			|| hitItem && hitItem !== touchDragItem
+				&& !hitItem.isDescendant(touchDragItem)
+				&& emitTouchEvent(hitItem, null, type === 'touchdrag' ?
+					'touchmove' : type, event, point, prevPoint, touchDragItem)
+			|| emitTouchEvent(view, touchDragItem || hitItem || view, type, event,
+					point, prevPoint));
+	}
+
 	var itemEventsMap = {
 		mousedown: {
 			mousedown: 1,
@@ -13480,6 +13589,20 @@ new function() {
 			mousemove: 1,
 			mouseenter: 1,
 			mouseleave: 1
+		},
+		touchstart: {
+			touchstart: 1,
+			touchdrag: 1
+		},
+		touchend: {
+			touchend: 1,
+			touchdrag: 1
+		},
+		touchmove: {
+			touchdrag: 1,
+			touchmove: 1,
+			touchenter: 1,
+			touchleave: 1
 		}
 	};
 
@@ -13575,6 +13698,92 @@ new function() {
 			}
 		},
 
+		_handleTouchEvent: function(type, event, point) {
+			var itemEvents = this._itemEvents,
+				hitItems = itemEvents.native[type],
+				nativeMove = type === 'touchmove',
+				tool = this._scope.tool,
+				view = this;
+
+			function responds(type) {
+				return itemEvents.virtual[type] || view.responds(type)
+						|| tool && tool.responds(type);
+			}
+
+			if (nativeMove && touchDragging && responds('touchdrag'))
+				type = 'touchdrag';
+			if (!point)
+				point = this.getEventPoint(event);
+
+			var inView = this.getBounds().contains(point),
+				hit = hitItems && inView && view._project.hitTest(point, {
+					tolerance: 0,
+					fill: true,
+					stroke: true
+				}),
+				hitItem = hit && hit.item || null,
+				handle = false,
+				touch = {};
+			touch[type.substr(5)] = true;
+
+			if (hitItems && hitItem !== touchOverItem) {
+				if (touchOverItem) {
+					emitTouchEvent(touchOverItem, null, 'touchleave', event, point);
+				}
+				if (hitItem) {
+					emitTouchEvent(hitItem, null, 'touchenter', event, point);
+				}
+				touchOverItem = hitItem;
+			}
+			if (touchWasInView ^ inView) {
+				emitTouchEvent(this, null, inView ? 'touchenter' : 'touchleave',
+						event, point);
+				touchOverView = inView ? this : null;
+				handle = true;
+			}
+			if ((inView || touch.drag) && (!touchLastPoint || !point.equals(touchLastPoint))) {
+				emitTouchEvents(this, hitItem, nativeMove ? type : 'touchmove',
+						event, point, touchLastPoint);
+				handle = true;
+			}
+			touchWasInView = inView;
+			if (touch.start && inView || touch.end && touchDownPoint) {
+				emitTouchEvents(this, hitItem, type, event, point, touchDownPoint);
+				if (touch.start) {
+					touchDownItem = hitItem;
+					if (!prevented && hitItem) {
+						var item = hitItem;
+						while (item && !item.responds('touchdrag'))
+							item = item._parent;
+						if (item)
+							touchDragItem = hitItem;
+					}
+					touchDownPoint = point;
+				} else if (touch.end) {
+					if (touchOverItem) {
+						emitTouchEvent(touchOverItem, null, 'touchleave', event, point);
+						touchOverItem = null;
+					}
+					touchDownItem = touchDragItem = null;
+					touchDownPoint = null;
+				}
+				touchWasInView = false;
+				handle = true;
+			}
+			touchLastPoint = point;
+			if (handle && tool) {
+				called = tool._handleTouchEvent(type, event, point, touch)
+					|| called;
+			}
+
+			if (
+				event.cancelable !== false
+				&& (called && !touch.move || touch.start && responds('touchend'))
+			) {
+				event.preventDefault();
+			}
+		},
+
 		_handleKeyEvent: function(type, event, key, character) {
 			var scope = this._scope,
 				tool = scope.tool,
@@ -13610,9 +13819,9 @@ new function() {
 			updateFocus: updateFocus,
 
 			_resetState: function() {
-				dragging = mouseDown = called = wasInView = false;
-				prevFocus = tempFocus = overView = downPoint = lastPoint =
-					downItem = overItem = dragItem = clickItem = clickTime =
+				dragging = mouseDown = touchDragging = touchStart = called = touchWasInView = wasInView = false;
+				prevFocus = tempFocus = touchOverView = overView = touchDownPoint = downPoint = touchLastPoint = lastPoint =
+					touchDownItem = downItem = overItem = touchOverItem = touchDragItem = dragItem = clickItem = clickTime =
 					dblClick = null;
 			}
 		}
@@ -13926,6 +14135,27 @@ var MouseEvent = Event.extend({
 	}
 });
 
+var TouchEvent = Event.extend({
+	_class: 'TouchEvent',
+
+	initialize: function TouchEvent(type, event, point, target, delta) {
+		this.type = type;
+		this.event = event;
+		this.point = point;
+		this.target = target;
+		this.delta = delta;
+	},
+
+	toString: function() {
+		return "{ type: '" + this.type
+				+ "', point: " + this.point
+				+ ', target: ' + this.target
+				+ (this.delta ? ', delta: ' + this.delta : '')
+				+ ', modifiers: ' + this.getModifiers()
+				+ ' }';
+	}
+});
+
 var ToolEvent = Event.extend({
 	_class: 'ToolEvent',
 	_item: null,
@@ -14029,8 +14259,9 @@ var Tool = PaperScopeItem.extend({
 	_list: 'tools',
 	_reference: 'tool',
 	_events: ['onMouseDown', 'onMouseUp', 'onMouseDrag', 'onMouseMove',
-			'onActivate', 'onDeactivate', 'onEditOptions', 'onKeyDown',
-			'onKeyUp'],
+			'onTouchStart', 'onTouchEnd', 'onTouchDrag', 'onTouchMove',
+			'onTouchEnter', 'onTouchLeave', 'onActivate', 'onDeactivate',
+			'onEditOptions', 'onKeyDown', 'onKeyUp'],
 
 	initialize: function Tool(props) {
 		PaperScopeItem.call(this);
@@ -14122,6 +14353,65 @@ var Tool = PaperScopeItem.extend({
 			update();
 			emit();
 		} else if (mouse.up) {
+			update(null, maxDistance);
+			emit();
+		} else if (responds) {
+			while (update(minDistance, maxDistance))
+				emit();
+		}
+		return called;
+	},
+
+	_handleTouchEvent: function(type, event, point, touch) {
+		paper = this._scope;
+		if (touch.drag && !this.responds(type))
+			type = 'touchmove';
+		var move = touch.move || touch.drag,
+			responds = this.responds(type),
+			minDistance = this.minDistance,
+			maxDistance = this.maxDistance,
+			called = false,
+			tool = this;
+		function update(minDistance, maxDistance) {
+			var pt = point,
+				toolPoint = move ? tool._point : (tool._downPoint || pt);
+			if (move) {
+				if (tool._moveCount >= 0 && pt.equals(toolPoint)) {
+					return false;
+				}
+				if (toolPoint && (minDistance != null || maxDistance != null)) {
+					var vector = pt.subtract(toolPoint),
+						distance = vector.getLength();
+					if (distance < (minDistance || 0))
+						return false;
+					if (maxDistance) {
+						pt = toolPoint.add(vector.normalize(
+								Math.min(distance, maxDistance)));
+					}
+				}
+				tool._moveCount++;
+			}
+			tool._point = pt;
+			tool._lastPoint = toolPoint || pt;
+			if (touch.start) {
+				tool._moveCount = -1;
+				tool._downPoint = pt;
+				tool._downCount++;
+			}
+			return true;
+		}
+
+		function emit() {
+			if (responds) {
+				called = tool.emit(type, new ToolEvent(tool, type, event))
+						|| called;
+			}
+		}
+
+		if (touch.start) {
+			update();
+			emit();
+		} else if (touch.end) {
 			update(null, maxDistance);
 			emit();
 		} else if (responds) {

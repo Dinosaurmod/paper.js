@@ -9,7 +9,7 @@
  *
  * All rights reserved.
  *
- * Date: Thu Aug 28 14:55:10 2025 +0200
+ * Date: Mon Nov 30 19:08:37 2026 +0100
  *
  * This is an auto-generated type definition.
  */
@@ -1137,7 +1137,7 @@ declare namespace paper {
 
     /** 
      * The Event object is the base class for any of the other event types,
-     * such as {@link MouseEvent}, {@link ToolEvent} and {@link KeyEvent}.
+     * such as {@link MouseEvent}, {@link TouchEvent}, {@link ToolEvent} and {@link KeyEvent}.
      */
     class Event  {
         /** 
@@ -3292,6 +3292,7 @@ declare namespace paper {
         TextItem: typeof TextItem
         Tool: typeof Tool
         ToolEvent: typeof ToolEvent
+        TouchEvent: typeof TouchEvent
         Tween: typeof Tween
         View: typeof View
 
@@ -6641,7 +6642,8 @@ declare namespace paper {
      * 
      * The global `tool` variable only exists in scripts that contain mouse handler
      * functions ({@link #onMouseMove}, {@link #onMouseDown}, {@link #onMouseDrag},
-     * {@link #onMouseUp}) or a keyboard handler function ({@link #onKeyDown},
+     * {@link #onMouseUp}), touch handlers ({@link #onTouchMove}, {@link #onTouchStart}, {@link #onTouchDrag},
+     * {@link #onTouchEnd}), or a keyboard handler function ({@link #onKeyDown},
      * {@link #onKeyUp}).
      */
     class Tool  {
@@ -6855,6 +6857,41 @@ declare namespace paper {
 
         /** 
          * @return a string representation of the tool event
+         */
+        toString(): string
+
+    }
+
+    /** 
+     * The TouchEvent object is received by the {@link Item}'s mouse eventhandlers {@link Item#onTouchStart}, {@link Item#ontouchDrag},{@link Item#onTouchMove}, {@link Item#onTouchEnd}, {@link Item#onTouchEnter} and{@link Item#onTouchLeave}. The TouchEvent object is the only parameter passedto these functions and contains information about the mouse event.
+     */
+    class TouchEvent extends Event {
+        /** 
+         * The type of touch event.
+         */
+        type: string
+
+        /** 
+         * The position of the touch in project coordinates when the event wasfired.
+         */
+        point: Point
+
+        /** 
+         * The item that dispatched the event. It is different from{@link #currentTarget} when the event handler is called duringthe bubbling phase of the event.
+         */
+        target: Item
+
+        /** 
+         * The current target for the event, as the event traverses the scene graph.It always refers to the element the event handler has been attached to asopposed to {@link #target} which identifies the element onwhich the event occurred.
+         */
+        currentTarget: Item
+
+        
+        delta: Point
+
+
+        /** 
+         * @return a string representation of the touch event
          */
         toString(): string
 
@@ -7113,6 +7150,76 @@ declare namespace paper {
          * @see View#onMouseLeave
          */
         onMouseLeave: Function | null
+
+        /** 
+         * The function to be called when the touch button is pushed down on the
+         * view. The function receives a {@link TouchEvent} object which contains
+         * information about the touch event.
+         * Note that such touch events bubble up the scene graph hierarchy, reaching
+         * the view at the end, unless they are stopped before with {@link
+         * Event#stopPropagation()} or by returning `false` from a handler.
+         * 
+         * @see Item#onTouchStart
+         */
+        onTouchStart: Function | null
+
+        /** 
+         * The function to be called when the touch position changes while the touch
+         * is being dragged over the view. The function receives a {@link
+         * TouchEvent} object which contains information about the touch event.
+         * Note that such touch events bubble up the scene graph hierarchy, reaching
+         * the view at the end, unless they are stopped before with {@link
+         * Event#stopPropagation()} or by returning `false` from a handler.
+         * 
+         * @see Item#onTouchDrag
+         */
+        onTouchDrag: Function | null
+
+        /** 
+         * The function to be called when the touch button is released over the item.
+         * The function receives a {@link TouchEvent} object which contains
+         * information about the touch event.
+         * 
+         * @see Item#onTouchEnd
+         */
+        onTouchEnd: Function | null
+
+        /** 
+         * The function to be called repeatedly while the touch moves over the
+         * view. The function receives a {@link TouchEvent} object which contains
+         * information about the touch event.
+         * Note that such touch events bubble up the scene graph hierarchy, reaching
+         * the view at the end, unless they are stopped before with {@link
+         * Event#stopPropagation()} or by returning `false` from a handler.
+         * 
+         * @see Item#onTouchMove
+         */
+        onTouchMove: Function | null
+
+        /** 
+         * The function to be called when the touch moves over the view. This
+         * function will only be called again, once the touch moved outside of the
+         * view first. The function receives a {@link TouchEvent} object which
+         * contains information about the touch event.
+         * Note that such touch events bubble up the scene graph hierarchy, reaching
+         * the view at the end, unless they are stopped before with {@link
+         * Event#stopPropagation()} or by returning `false` from a handler.
+         * 
+         * @see Item#onTouchEnter
+         */
+        onTouchEnter: Function | null
+
+        /** 
+         * The function to be called when the touch moves out of the view.
+         * The function receives a {@link TouchEvent} object which contains
+         * information about the touch event.
+         * Note that such touch events bubble up the scene graph hierarchy, reaching
+         * the view at the end, unless they are stopped before with {@link
+         * Event#stopPropagation()} or by returning `false` from a handler.
+         * 
+         * @see View#onTouchLeave
+         */
+        onTouchLeave: Function | null
 
 
         /** 
