@@ -9,7 +9,7 @@
  *
  * All rights reserved.
  *
- * Date: Mon Nov 30 19:08:37 2026 +0100
+ * Date: Thu Dec 3 18:37:36 2026 +0100
  *
  * This is an auto-generated type definition.
  */
@@ -1137,7 +1137,7 @@ declare namespace paper {
 
     /** 
      * The Event object is the base class for any of the other event types,
-     * such as {@link MouseEvent}, {@link TouchEvent}, {@link ToolEvent} and {@link KeyEvent}.
+     * such as {@link MouseEvent}, {@link ToolEvent} and {@link KeyEvent}.
      */
     class Event  {
         /** 
@@ -3292,7 +3292,6 @@ declare namespace paper {
         TextItem: typeof TextItem
         Tool: typeof Tool
         ToolEvent: typeof ToolEvent
-        TouchEvent: typeof TouchEvent
         Tween: typeof Tween
         View: typeof View
 
@@ -6642,8 +6641,7 @@ declare namespace paper {
      * 
      * The global `tool` variable only exists in scripts that contain mouse handler
      * functions ({@link #onMouseMove}, {@link #onMouseDown}, {@link #onMouseDrag},
-     * {@link #onMouseUp}), touch handlers ({@link #onTouchMove}, {@link #onTouchStart}, {@link #onTouchDrag},
-     * {@link #onTouchEnd}), or a keyboard handler function ({@link #onKeyDown},
+     * {@link #onMouseUp}) or a keyboard handler function ({@link #onKeyDown},
      * {@link #onKeyUp}).
      */
     class Tool  {
@@ -6857,41 +6855,6 @@ declare namespace paper {
 
         /** 
          * @return a string representation of the tool event
-         */
-        toString(): string
-
-    }
-
-    /** 
-     * The TouchEvent object is received by the {@link Item}'s mouse eventhandlers {@link Item#onTouchStart}, {@link Item#ontouchDrag},{@link Item#onTouchMove}, {@link Item#onTouchEnd}, {@link Item#onTouchEnter} and{@link Item#onTouchLeave}. The TouchEvent object is the only parameter passedto these functions and contains information about the mouse event.
-     */
-    class TouchEvent extends Event {
-        /** 
-         * The type of touch event.
-         */
-        type: string
-
-        /** 
-         * The position of the touch in project coordinates when the event wasfired.
-         */
-        point: Point
-
-        /** 
-         * The item that dispatched the event. It is different from{@link #currentTarget} when the event handler is called duringthe bubbling phase of the event.
-         */
-        target: Item
-
-        /** 
-         * The current target for the event, as the event traverses the scene graph.It always refers to the element the event handler has been attached to asopposed to {@link #target} which identifies the element onwhich the event occurred.
-         */
-        currentTarget: Item
-
-        
-        delta: Point
-
-
-        /** 
-         * @return a string representation of the touch event
          */
         toString(): string
 

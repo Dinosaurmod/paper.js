@@ -9,7 +9,7 @@
  *
  * All rights reserved.
  *
- * Date: Mon Nov 30 19:08:37 2026 +0100
+ * Date: Thu Dec 3 18:37:36 2026 +0100
  *
  ***
  *
@@ -3082,8 +3082,6 @@ var Project = PaperScopeItem.extend({
 		if (sets) {
 			if (type === 'mouseup')
 				sets.mousedrag = null;
-			if (type === 'touchend')
-				sets.touchdrag = null;
 			var set = sets[type];
 			if (set) {
 				for (var id in set) {
@@ -3176,9 +3174,7 @@ var Item = Base.extend(Emitter, {
 },
 new function() {
 	var handlers = ['onMouseDown', 'onMouseUp', 'onMouseDrag', 'onClick',
-			'onDoubleClick', 'onMouseMove', 'onMouseEnter', 'onMouseLeave',
-			'onTouchStart', 'onTouchEnd', 'onTouchDrag', 'onTouchMove',
-			'onTouchEnter', 'onTouchLeave'];
+			'onDoubleClick', 'onMouseMove', 'onMouseEnter', 'onMouseLeave'];
 	return Base.each(handlers,
 		function(name) {
 			this._events[name] = {
@@ -14135,27 +14131,6 @@ var MouseEvent = Event.extend({
 	}
 });
 
-var TouchEvent = Event.extend({
-	_class: 'TouchEvent',
-
-	initialize: function TouchEvent(type, event, point, target, delta) {
-		this.type = type;
-		this.event = event;
-		this.point = point;
-		this.target = target;
-		this.delta = delta;
-	},
-
-	toString: function() {
-		return "{ type: '" + this.type
-				+ "', point: " + this.point
-				+ ', target: ' + this.target
-				+ (this.delta ? ', delta: ' + this.delta : '')
-				+ ', modifiers: ' + this.getModifiers()
-				+ ' }';
-	}
-});
-
 var ToolEvent = Event.extend({
 	_class: 'ToolEvent',
 	_item: null,
@@ -14259,9 +14234,8 @@ var Tool = PaperScopeItem.extend({
 	_list: 'tools',
 	_reference: 'tool',
 	_events: ['onMouseDown', 'onMouseUp', 'onMouseDrag', 'onMouseMove',
-			'onTouchStart', 'onTouchEnd', 'onTouchDrag', 'onTouchMove',
-			'onTouchEnter', 'onTouchLeave', 'onActivate', 'onDeactivate',
-			'onEditOptions', 'onKeyDown', 'onKeyUp'],
+			'onActivate', 'onDeactivate', 'onEditOptions', 'onKeyDown',
+			'onKeyUp'],
 
 	initialize: function Tool(props) {
 		PaperScopeItem.call(this);
@@ -14353,65 +14327,6 @@ var Tool = PaperScopeItem.extend({
 			update();
 			emit();
 		} else if (mouse.up) {
-			update(null, maxDistance);
-			emit();
-		} else if (responds) {
-			while (update(minDistance, maxDistance))
-				emit();
-		}
-		return called;
-	},
-
-	_handleTouchEvent: function(type, event, point, touch) {
-		paper = this._scope;
-		if (touch.drag && !this.responds(type))
-			type = 'touchmove';
-		var move = touch.move || touch.drag,
-			responds = this.responds(type),
-			minDistance = this.minDistance,
-			maxDistance = this.maxDistance,
-			called = false,
-			tool = this;
-		function update(minDistance, maxDistance) {
-			var pt = point,
-				toolPoint = move ? tool._point : (tool._downPoint || pt);
-			if (move) {
-				if (tool._moveCount >= 0 && pt.equals(toolPoint)) {
-					return false;
-				}
-				if (toolPoint && (minDistance != null || maxDistance != null)) {
-					var vector = pt.subtract(toolPoint),
-						distance = vector.getLength();
-					if (distance < (minDistance || 0))
-						return false;
-					if (maxDistance) {
-						pt = toolPoint.add(vector.normalize(
-								Math.min(distance, maxDistance)));
-					}
-				}
-				tool._moveCount++;
-			}
-			tool._point = pt;
-			tool._lastPoint = toolPoint || pt;
-			if (touch.start) {
-				tool._moveCount = -1;
-				tool._downPoint = pt;
-				tool._downCount++;
-			}
-			return true;
-		}
-
-		function emit() {
-			if (responds) {
-				called = tool.emit(type, new ToolEvent(tool, type, event))
-						|| called;
-			}
-		}
-
-		if (touch.start) {
-			update();
-			emit();
-		} else if (touch.end) {
 			update(null, maxDistance);
 			emit();
 		} else if (responds) {
