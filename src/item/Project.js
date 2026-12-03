@@ -841,9 +841,6 @@ var Project = PaperScopeItem.extend(/** @lends Project# */{
             // Always clear the drag set on mouseup
             if (type === 'mouseup')
                 sets.mousedrag = null;
-            // Always clear the drag set on touchend
-            if (type === 'touchend')
-                sets.touchdrag = null;
             var set = sets[type];
             if (set) {
                 for (var id in set) {

@@ -20,8 +20,7 @@
  *
  * The global `tool` variable only exists in scripts that contain mouse handler
  * functions ({@link #onMouseMove}, {@link #onMouseDown}, {@link #onMouseDrag},
- * {@link #onMouseUp}), touch handlers ({@link #onTouchMove}, {@link #onTouchStart}, {@link #onTouchDrag},
- * {@link #onTouchEnd}), or a keyboard handler function ({@link #onKeyDown},
+ * {@link #onMouseUp}) or a keyboard handler function ({@link #onKeyDown},
  * {@link #onKeyUp}).
  *
  * @classexample {@paperscript height=300}
@@ -48,9 +47,8 @@ var Tool = PaperScopeItem.extend(/** @lends Tool# */{
     _list: 'tools',
     _reference: 'tool',
     _events: ['onMouseDown', 'onMouseUp', 'onMouseDrag', 'onMouseMove',
-            'onTouchStart', 'onTouchEnd', 'onTouchDrag', 'onTouchMove',
-            'onTouchEnter', 'onTouchLeave', 'onActivate', 'onDeactivate', 
-            'onEditOptions', 'onKeyDown', 'onKeyUp'],
+            'onActivate', 'onDeactivate', 'onEditOptions', 'onKeyDown',
+            'onKeyUp'],
 
     // DOCS: rewrite Tool constructor explanation
     initialize: function Tool(props) {
@@ -351,86 +349,6 @@ var Tool = PaperScopeItem.extend(/** @lends Tool# */{
             update();
             emit();
         } else if (mouse.up) {
-            update(null, maxDistance);
-            emit();
-        } else if (responds) {
-            while (update(minDistance, maxDistance))
-                emit();
-        }
-        return called;
-    },
-
-    /**
-     * Private method to handle tool-events.
-     *
-     * @return {@true if at least one event handler was called}.
-     */
-    _handleTouchEvent: function(type, event, point, touch) {
-        // Update global reference to this scope.
-        paper = this._scope;
-        // If there is no touchdrag event installed, fall back to touchmove,
-        // with which we share the actual event handling code anyhow.
-        if (touch.drag && !this.responds(type))
-            type = 'touchmove';
-        var move = touch.move || touch.drag,
-            responds = this.responds(type),
-            minDistance = this.minDistance,
-            maxDistance = this.maxDistance,
-            called = false,
-            tool = this;
-        // Updates the internal tool state, taking into account minDistance and
-        // maxDistance and interpolating "fake" events along the moved distance
-        // to respect their settings, if necessary.
-        // Returns true as long as events should be fired, false when the target
-        // is reached.
-        function update(minDistance, maxDistance) {
-            var pt = point,
-                // Set toolPoint to the  previous point for moves or downPoint
-                // for clicks, so touchend has a delta spanning over the full
-                // drag. Use the current point if this is the first touchstart,
-                // so there's always a delta.
-                toolPoint = move ? tool._point : (tool._downPoint || pt);
-            if (move) {
-                // After first move event was emitted, tool._moveCount = 0, so
-                // we need to include 0 in this check.
-                if (tool._moveCount >= 0 && pt.equals(toolPoint)) {
-                    return false;
-                }
-                if (toolPoint && (minDistance != null || maxDistance != null)) {
-                    var vector = pt.subtract(toolPoint),
-                        distance = vector.getLength();
-                    if (distance < (minDistance || 0))
-                        return false;
-                    // Produce a new point on the way to point if point is
-                    // further away than maxDistance
-                    if (maxDistance) {
-                        pt = toolPoint.add(vector.normalize(
-                                Math.min(distance, maxDistance)));
-                    }
-                }
-                tool._moveCount++;
-            }
-            tool._point = pt;
-            tool._lastPoint = toolPoint || pt;
-            if (touch.start) {
-                tool._moveCount = -1;
-                tool._downPoint = pt;
-                tool._downCount++;
-            }
-            return true;
-        }
-
-        function emit() {
-            if (responds) {
-                called = tool.emit(type, new ToolEvent(tool, type, event))
-                        || called;
-            }
-        }
-
-        if (touch.start) {
-            update();
-            emit();
-        } else if (touch.end) {
             update(null, maxDistance);
             emit();
         } else if (responds) {
