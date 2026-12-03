@@ -9,7 +9,7 @@
  *
  * All rights reserved.
  *
- * Date: Thu Dec 3 18:37:36 2026 +0100
+ * Date: Thu Dec 3 18:47:36 2026 +0100
  *
  * This is an auto-generated type definition.
  */
@@ -7113,76 +7113,6 @@ declare namespace paper {
          * @see View#onMouseLeave
          */
         onMouseLeave: Function | null
-
-        /** 
-         * The function to be called when the touch button is pushed down on the
-         * view. The function receives a {@link TouchEvent} object which contains
-         * information about the touch event.
-         * Note that such touch events bubble up the scene graph hierarchy, reaching
-         * the view at the end, unless they are stopped before with {@link
-         * Event#stopPropagation()} or by returning `false` from a handler.
-         * 
-         * @see Item#onTouchStart
-         */
-        onTouchStart: Function | null
-
-        /** 
-         * The function to be called when the touch position changes while the touch
-         * is being dragged over the view. The function receives a {@link
-         * TouchEvent} object which contains information about the touch event.
-         * Note that such touch events bubble up the scene graph hierarchy, reaching
-         * the view at the end, unless they are stopped before with {@link
-         * Event#stopPropagation()} or by returning `false` from a handler.
-         * 
-         * @see Item#onTouchDrag
-         */
-        onTouchDrag: Function | null
-
-        /** 
-         * The function to be called when the touch button is released over the item.
-         * The function receives a {@link TouchEvent} object which contains
-         * information about the touch event.
-         * 
-         * @see Item#onTouchEnd
-         */
-        onTouchEnd: Function | null
-
-        /** 
-         * The function to be called repeatedly while the touch moves over the
-         * view. The function receives a {@link TouchEvent} object which contains
-         * information about the touch event.
-         * Note that such touch events bubble up the scene graph hierarchy, reaching
-         * the view at the end, unless they are stopped before with {@link
-         * Event#stopPropagation()} or by returning `false` from a handler.
-         * 
-         * @see Item#onTouchMove
-         */
-        onTouchMove: Function | null
-
-        /** 
-         * The function to be called when the touch moves over the view. This
-         * function will only be called again, once the touch moved outside of the
-         * view first. The function receives a {@link TouchEvent} object which
-         * contains information about the touch event.
-         * Note that such touch events bubble up the scene graph hierarchy, reaching
-         * the view at the end, unless they are stopped before with {@link
-         * Event#stopPropagation()} or by returning `false` from a handler.
-         * 
-         * @see Item#onTouchEnter
-         */
-        onTouchEnter: Function | null
-
-        /** 
-         * The function to be called when the touch moves out of the view.
-         * The function receives a {@link TouchEvent} object which contains
-         * information about the touch event.
-         * Note that such touch events bubble up the scene graph hierarchy, reaching
-         * the view at the end, unless they are stopped before with {@link
-         * Event#stopPropagation()} or by returning `false` from a handler.
-         * 
-         * @see View#onTouchLeave
-         */
-        onTouchLeave: Function | null
 
 
         /** 

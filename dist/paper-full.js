@@ -9,7 +9,7 @@
  *
  * All rights reserved.
  *
- * Date: Thu Dec 3 18:37:36 2026 +0100
+ * Date: Thu Dec 3 18:47:36 2026 +0100
  *
  ***
  *
@@ -13287,9 +13287,7 @@ new function() {
 	var prevFocus,
 		tempFocus,
 		dragging = false,
-		mouseDown = false,
-		touchDragging = false,
-		touchStart = false;
+		mouseDown = false;
 
 	function getView(event) {
 		var target = DomEvent.getTarget(event);
@@ -13313,26 +13311,21 @@ new function() {
 		view._handleMouseEvent('mousemove', event, point);
 	}
 
-	function handleTouchMove(view, event, point) {
-		view._handleTouchEvent('touchmove', event, point);
-	}
-
 	var navigator = window.navigator,
-		mousedown, mousemove, mouseup,
-		touchstart, touchmove, touchend;
+		mousedown, mousemove, mouseup;
 	if (navigator.pointerEnabled || navigator.msPointerEnabled) {
 		mousedown = 'pointerdown MSPointerDown';
 		mousemove = 'pointermove MSPointerMove';
 		mouseup = 'pointerup pointercancel MSPointerUp MSPointerCancel';
 	} else {
-		touchstart = 'touchstart';
-		touchmove = 'touchmove';
-		touchend = 'touchend touchcancel';
+		mousedown = 'touchstart';
+		mousemove = 'touchmove';
+		mouseup = 'touchend touchcancel';
 		if (!('ontouchstart' in window && navigator.userAgent.match(
 				/mobile|tablet|ip(ad|hone|od)|android|silk/i))) {
-			mousedown = 'mousedown';
-			mousemove = 'mousemove';
-			mouseup = 'mouseup';
+			mousedown += ' mousedown';
+			mousemove += ' mousemove';
+			mouseup += ' mouseup';
 		}
 	}
 
@@ -13399,49 +13392,6 @@ new function() {
 		mouseDown = dragging = false;
 	};
 
-	viewEvents[touchstart] = function(event) {
-		var view = View._focused = getView(event);
-		if (!touchDragging) {
-			touchDragging = true;
-			view._handleTouchEvent('touchstart', event);
-		}
-	};
-
-	docEvents[touchmove] = function(event) {
-		var view = View._focused;
-		if (!touchStart) {
-			var target = getView(event);
-			if (target) {
-				if (view !== target) {
-					if (view)
-						handleTouchMove(view, event);
-					if (!prevFocus)
-						prevFocus = view;
-					view = View._focused = tempFocus = target;
-				}
-			} else if (tempFocus && tempFocus === view) {
-				if (prevFocus && !prevFocus.isInserted())
-					prevFocus = null;
-				view = View._focused = prevFocus;
-				prevFocus = null;
-				updateFocus();
-			}
-		}
-		if (view)
-			handleTouchMove(view, event);
-	};
-
-	docEvents[touchstart] = function() {
-		touchStart = true;
-	};
-
-	docEvents[touchend] = function(event) {
-		var view = View._focused;
-		if (view && dragging)
-			view._handleTouchEvent('touchend', event);
-		mouseDown = dragging = false;
-	};
-
 	DomEvent.add(document, docEvents);
 
 	DomEvent.add(window, {
@@ -13452,8 +13402,7 @@ new function() {
 		prevented = false,
 		fallbacks = {
 			doubleclick: 'click',
-			mousedrag: 'mousemove',
-			touchdrag: 'touchmove'
+			mousedrag: 'mousemove'
 		},
 		wasInView = false,
 		overView,
@@ -13461,13 +13410,6 @@ new function() {
 		lastPoint,
 		downItem,
 		overItem,
-		touchOverItem,
-		touchOverView,
-		touchWasInView = false,
-		touchLastPoint,
-		touchDownPoint,
-		touchDownItem,
-		touchDragItem,
 		dragItem,
 		clickItem,
 		clickTime,
@@ -13520,53 +13462,6 @@ new function() {
 					point, prevPoint));
 	}
 
-	function emitTouchEvent(obj, target, type, event, point, prevPoint,
-			stopItem) {
-		var stopped = false,
-			touchEvent;
-
-		function emit(obj, type) {
-			if (obj.responds(type)) {
-				if (!touchEvent) {
-					touchEvent = new TouchEvent(type, event, point,
-							target || obj,
-							prevPoint ? point.subtract(prevPoint) : null);
-				}
-				if (obj.emit(type, touchEvent)) {
-					called = true;
-					if (touchEvent.prevented)
-						prevented = true;
-					if (touchEvent.stopped)
-						return stopped = true;
-				}
-			} else {
-				var fallback = fallbacks[type];
-				if (fallback)
-					return emit(obj, fallback);
-			}
-		}
-
-		while (obj && obj !== stopItem) {
-			if (emit(obj, type))
-				break;
-			obj = obj._parent;
-		}
-		return stopped;
-	}
-
-	function emitTouchEvents(view, hitItem, type, event, point, prevPoint) {
-		view._project.removeOn(type);
-		prevented = called = false;
-		return (touchDragItem && emitTouchEvent(touchDragItem, null, type, event,
-					point, prevPoint)
-			|| hitItem && hitItem !== touchDragItem
-				&& !hitItem.isDescendant(touchDragItem)
-				&& emitTouchEvent(hitItem, null, type === 'touchdrag' ?
-					'touchmove' : type, event, point, prevPoint, touchDragItem)
-			|| emitTouchEvent(view, touchDragItem || hitItem || view, type, event,
-					point, prevPoint));
-	}
-
 	var itemEventsMap = {
 		mousedown: {
 			mousedown: 1,
@@ -13585,20 +13480,6 @@ new function() {
 			mousemove: 1,
 			mouseenter: 1,
 			mouseleave: 1
-		},
-		touchstart: {
-			touchstart: 1,
-			touchdrag: 1
-		},
-		touchend: {
-			touchend: 1,
-			touchdrag: 1
-		},
-		touchmove: {
-			touchdrag: 1,
-			touchmove: 1,
-			touchenter: 1,
-			touchleave: 1
 		}
 	};
 
@@ -13694,92 +13575,6 @@ new function() {
 			}
 		},
 
-		_handleTouchEvent: function(type, event, point) {
-			var itemEvents = this._itemEvents,
-				hitItems = itemEvents.native[type],
-				nativeMove = type === 'touchmove',
-				tool = this._scope.tool,
-				view = this;
-
-			function responds(type) {
-				return itemEvents.virtual[type] || view.responds(type)
-						|| tool && tool.responds(type);
-			}
-
-			if (nativeMove && touchDragging && responds('touchdrag'))
-				type = 'touchdrag';
-			if (!point)
-				point = this.getEventPoint(event);
-
-			var inView = this.getBounds().contains(point),
-				hit = hitItems && inView && view._project.hitTest(point, {
-					tolerance: 0,
-					fill: true,
-					stroke: true
-				}),
-				hitItem = hit && hit.item || null,
-				handle = false,
-				touch = {};
-			touch[type.substr(5)] = true;
-
-			if (hitItems && hitItem !== touchOverItem) {
-				if (touchOverItem) {
-					emitTouchEvent(touchOverItem, null, 'touchleave', event, point);
-				}
-				if (hitItem) {
-					emitTouchEvent(hitItem, null, 'touchenter', event, point);
-				}
-				touchOverItem = hitItem;
-			}
-			if (touchWasInView ^ inView) {
-				emitTouchEvent(this, null, inView ? 'touchenter' : 'touchleave',
-						event, point);
-				touchOverView = inView ? this : null;
-				handle = true;
-			}
-			if ((inView || touch.drag) && (!touchLastPoint || !point.equals(touchLastPoint))) {
-				emitTouchEvents(this, hitItem, nativeMove ? type : 'touchmove',
-						event, point, touchLastPoint);
-				handle = true;
-			}
-			touchWasInView = inView;
-			if (touch.start && inView || touch.end && touchDownPoint) {
-				emitTouchEvents(this, hitItem, type, event, point, touchDownPoint);
-				if (touch.start) {
-					touchDownItem = hitItem;
-					if (!prevented && hitItem) {
-						var item = hitItem;
-						while (item && !item.responds('touchdrag'))
-							item = item._parent;
-						if (item)
-							touchDragItem = hitItem;
-					}
-					touchDownPoint = point;
-				} else if (touch.end) {
-					if (touchOverItem) {
-						emitTouchEvent(touchOverItem, null, 'touchleave', event, point);
-						touchOverItem = null;
-					}
-					touchDownItem = touchDragItem = null;
-					touchDownPoint = null;
-				}
-				touchWasInView = false;
-				handle = true;
-			}
-			touchLastPoint = point;
-			if (handle && tool) {
-				called = tool._handleTouchEvent(type, event, point, touch)
-					|| called;
-			}
-
-			if (
-				event.cancelable !== false
-				&& (called && !touch.move || touch.start && responds('touchend'))
-			) {
-				event.preventDefault();
-			}
-		},
-
 		_handleKeyEvent: function(type, event, key, character) {
 			var scope = this._scope,
 				tool = scope.tool,
@@ -13815,9 +13610,9 @@ new function() {
 			updateFocus: updateFocus,
 
 			_resetState: function() {
-				dragging = mouseDown = touchDragging = touchStart = called = touchWasInView = wasInView = false;
-				prevFocus = tempFocus = touchOverView = overView = touchDownPoint = downPoint = touchLastPoint = lastPoint =
-					touchDownItem = downItem = overItem = touchOverItem = touchDragItem = dragItem = clickItem = clickTime =
+				dragging = mouseDown = called = wasInView = false;
+				prevFocus = tempFocus = overView = downPoint = lastPoint =
+					downItem = overItem = dragItem = clickItem = clickTime =
 					dblClick = null;
 			}
 		}
